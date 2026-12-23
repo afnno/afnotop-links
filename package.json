@@ -1,0 +1,15 @@
+{
+  "name": "afnotop-links",
+  "private": true,
+  "version": "1.0.0",
+  "description": "link.afno.top - private link shortener",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute links --remote --file=migrations/schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

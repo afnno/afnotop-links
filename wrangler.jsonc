@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "afnotop-links",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "link.afno.top", "custom_domain": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "links",
+      "database_id": "0128605b-f020-43d1-a888-e08cdcda90f2"
+    }
+  ]
+}

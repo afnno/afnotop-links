@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Links - link.afno.top</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#2dd4bf;--bg:#060f11;--text:#e6e9f0;--card:#0d1a1d;--panel:#122328;--border:rgba(230,233,240,.1);--muted:rgba(230,233,240,.58);--danger:#f87171;--heading:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--body);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6;background-image:radial-gradient(700px 380px at 90% -10%,rgba(45,212,191,.14),transparent),radial-gradient(600px 300px at 5% 0%,rgba(129,140,248,.12),transparent)}
+h1,h2{font-family:var(--heading);line-height:1.2}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:760px;margin:0 auto;padding:0 1.1rem 3rem}
+.brand{font-family:var(--heading);font-weight:700;display:block;padding:1.1rem 0;font-size:1.05rem}
+.brand em{color:var(--accent);font-style:normal}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.hidden{display:none!important}
+.muted{color:var(--muted);font-size:.9rem}
+label{display:flex;flex-direction:column;gap:.35rem;font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+input{background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:.6rem .8rem;font:inherit;width:100%}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:inherit;font-weight:700;border-radius:12px;padding:.6rem 1.2rem;cursor:pointer;border:none;color:#032420;background:linear-gradient(135deg,var(--accent),#34d399);transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn.danger{background:transparent;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);color:var(--danger)}
+.btn.small{padding:.3rem .7rem;font-size:.8rem}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.stack{display:grid;gap:.8rem}
+.err{color:var(--danger);font-size:.88rem;min-height:1.2em}
+.login{max-width:380px;margin:12vh auto 0}
+.link-item{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:.75rem .9rem;display:grid;gap:.25rem}
+.link-item .slug{font-weight:700;color:var(--accent);font-size:1rem}
+.link-item .target{color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-item .meta{font-size:.75rem;color:var(--muted)}
+.toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);padding:.55rem 1rem;border-radius:999px;font-size:.83rem;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="https://afno.top">link<em>.afno.top</em></a>
+
+  <div id="login" class="card login hidden">
+    <h1 style="font-size:1.2rem;margin-bottom:.3rem">Password required</h1>
+    <p class="muted" style="margin-bottom:1rem">This shortener is private.</p>
+    <form id="loginForm" class="stack">
+      <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+      <p class="err" id="loginErr"></p>
+      <button class="btn" type="submit">Unlock</button>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card stack" style="margin-bottom:1rem">
+      <div class="row spread">
+        <h1 style="font-size:1.15rem">Your links</h1>
+        <button class="btn ghost small" id="logoutBtn">Log out</button>
+      </div>
+      <form id="createForm" class="stack">
+        <label>Long URL<input type="url" id="longUrl" placeholder="https://example.com/very/long/path" required></label>
+        <div class="row">
+          <label style="flex:1">Custom slug (optional)<input type="text" id="customSlug" placeholder="auto" maxlength="40"></label>
+          <button class="btn" type="submit" style="align-self:flex-end">Shorten</button>
+        </div>
+        <p class="err" id="createErr"></p>
+      </form>
+    </div>
+    <div id="list" class="stack"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const state = { csrf: null };
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers);
+  if (opts.body) headers["Content-Type"] = "application/json";
+  if (state.csrf) headers["X-CSRF-Token"] = state.csrf;
+  const res = await fetch(path, Object.assign({}, opts, { headers, credentials: "same-origin" }));
+  if (res.status === 401 && path !== "/api/login") location.reload();
+  return res;
+}
+
+async function init() {
+  const s = await (await fetch("/api/session")).json();
+  if (!s.authed) { $("#login").classList.remove("hidden"); return; }
+  state.csrf = s.csrf;
+  $("#app").classList.remove("hidden");
+  loadLinks();
+}
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: $("#password").value })
+  });
+  if (res.ok) location.reload();
+  else {
+    const j = await res.json().catch(() => ({}));
+    $("#loginErr").textContent = res.status === 429 ? "Locked out - wait 15 minutes." : (j.error || "Wrong password");
+  }
+});
+
+$("#logoutBtn").addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" });
+  location.reload();
+});
+
+$("#createForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#createErr").textContent = "";
+  const res = await api("/api/links", {
+    method: "POST",
+    body: JSON.stringify({ url: $("#longUrl").value, slug: $("#customSlug").value })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) { $("#createErr").textContent = j.error || "Failed"; return; }
+  $("#longUrl").value = "";
+  $("#customSlug").value = "";
+  toast("Created /" + j.slug);
+  loadLinks();
+});
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function loadLinks() {
+  const res = await api("/api/links");
+  const links = await res.json();
+  const list = $("#list");
+  list.innerHTML = "";
+  if (!links.length) {
+    list.innerHTML = '<p class="muted">No links yet - shorten something above.</p>';
+    return;
+  }
+  for (const l of links) {
+    const short = location.origin + "/" + l.slug;
+    const item = document.createElement("div");
+    item.className = "link-item";
+    item.innerHTML =
+      '<div class="row spread"><span class="slug">/' + esc(l.slug) + '</span>' +
+      '<span class="meta">' + l.hits + (l.hits === 1 ? " click" : " clicks") + '</span></div>' +
+      '<div class="target">' + esc(l.url) + '</div>' +
+      '<div class="row"><a class="btn ghost small" href="' + esc(short) + '" target="_blank" rel="noopener">Open</a>' +
+      '<button class="btn ghost small" data-copy>' + 'Copy</button>' +
+      '<button class="btn danger small" data-del>' + 'Delete</button></div>';
+    item.querySelector("[data-copy]").onclick = () => {
+      navigator.clipboard.writeText(short).then(() => toast("Copied " + short));
+    };
+    item.querySelector("[data-del]").onclick = async () => {
+      if (!confirm("Delete /" + l.slug + "?")) return;
+      await api("/api/links/" + encodeURIComponent(l.slug), { method: "DELETE" });
+      toast("Deleted");
+      loadLinks();
+    };
+    list.append(item);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
