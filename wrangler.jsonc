@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "routes": [
-    { "pattern": "link.afno.top", "custom_domain": true }
+    { "pattern": "link.afno.top/*", "zone_name": "afno.top" }
   ],
   "d1_databases": [
     {
